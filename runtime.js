@@ -92,15 +92,18 @@
       callback: async (resp) => {
         if (resp.error) { msg.textContent = 'Вход не выполнен: ' + resp.error; return; }
         token = resp.access_token;
+        try { sessionStorage.setItem('kb_tok', JSON.stringify({t: token, exp: Date.now() + ((resp.expires_in || 3600) - 60) * 1000})); } catch (e) {}
         try {
           const me = await api('https://www.googleapis.com/oauth2/v3/userinfo');
           const email = String(me.email || '').toLowerCase();
           if (!allowed.includes(email)) {
             google.accounts.oauth2.revoke(token, () => {});
             token = null;
+            try { sessionStorage.removeItem('kb_tok'); localStorage.removeItem('kb_hint'); } catch (e) {}
             msg.textContent = 'У почты ' + email + ' нет доступа к кабинету.';
             return;
           }
+          try { localStorage.setItem('kb_hint', email); } catch (e) {}
           document.getElementById('kb-user').textContent = email;
           gate.hidden = true; app.hidden = false;
           loadAll();
@@ -110,11 +113,27 @@
   };
   document.getElementById('kb-login').addEventListener('click', () => {
     if (!client) window.kbStart();
-    if (client) client.requestAccessToken({prompt: ''});
+    let hint = '';
+    try { hint = localStorage.getItem('kb_hint') || ''; } catch (e) {}
+    if (client) client.requestAccessToken(hint ? {prompt: '', login_hint: hint} : {prompt: ''});
   });
+  // Если вход был недавно в этой вкладке, открываем кабинет без окон Google.
+  window.addEventListener('load', () => { try {
+    const saved = JSON.parse(sessionStorage.getItem('kb_tok') || 'null');
+    if (saved && saved.exp > Date.now()) {
+      token = saved.t;
+      api('https://www.googleapis.com/oauth2/v3/userinfo').then((me) => {
+        const email = String(me.email || '').toLowerCase();
+        if (!allowed.includes(email)) { token = null; return; }
+        document.getElementById('kb-user').textContent = email;
+        gate.hidden = true; app.hidden = false; loadAll();
+      }).catch(() => { token = null; });
+    }
+  } catch (e) {} });
   document.getElementById('kb-refresh').addEventListener('click', () => token && loadAll());
   document.getElementById('kb-logout').addEventListener('click', () => {
-    if (token) google.accounts.oauth2.revoke(token, () => {});
+    // Разрешение не отзываем, чтобы в следующий раз не проходить все окна заново.
+    try { sessionStorage.removeItem('kb_tok'); } catch (e) {}
     token = null; app.hidden = true; gate.hidden = false; msg.textContent = '';
   });
 })();
