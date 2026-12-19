@@ -6,6 +6,7 @@ window.KB_CONFIG = {
   // Кому можно открывать кабинет. Почты Google-аккаунтов, по одной в кавычках.
   allowedEmails: [
     'aselerzanova769@gmail.com',
-    'acceasy2025@gmail.com'
+    'acceasy2025@gmail.com',
+    'finance1easy@gmail.com'
   ]
 };
